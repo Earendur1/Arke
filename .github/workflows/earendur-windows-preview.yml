@@ -39,6 +39,7 @@ jobs:
           cargo test --locked -p arke-app --lib legacy_last_tabs_is_already_on_and_fallback_is_independent
           cargo test --locked -p arke-app --lib startup_switch_preserves_the_previous_location
           cargo test --locked -p arke-app --lib last_tabs_restores_every_window
+          cargo test --locked -p arke-app --lib opens_once_after_an_update
           cargo test --locked -p arke-app --lib a_fork_accepts_only_its_configured_signer
       - name: Build the portable x64 preview
         shell: pwsh

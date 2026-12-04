@@ -569,6 +569,8 @@ fn last_tabs_restores_every_window(cx: &mut TestAppContext) {
         other: serde_json::Map::new(),
     };
     settings(cx, |s| {
+        // This is a relaunch of the same build, not the first start after an update.
+        s.whats_new_seen = Some(crate::build_info::VERSION.to_owned());
         s.toggle_restore_tabs_on_startup();
         s.session_windows = vec![
             saved_window(&[r"C:\a", r"C:\b"], None),
@@ -634,6 +636,8 @@ fn last_tabs_restores_every_window_when_settings_arrive_late(cx: &mut TestAppCon
     };
     let cx = &mut vcx.cx;
     settings(cx, |s| {
+        // This is a relaunch of the same build, not the first start after an update.
+        s.whats_new_seen = Some(crate::build_info::VERSION.to_owned());
         s.start_location = StartLocation::LastSession;
         s.session_windows = vec![
             saved_window(&[r"C:\b", r"C:\c"], None),
