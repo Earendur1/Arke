@@ -7,7 +7,7 @@ use rust_i18n::t;
 use super::rows::{card, choice, needs, regroup, sub_row, switch};
 use super::{Page, SettingsPanel, search};
 use crate::assets::Icon;
-use crate::settings::StartLocation;
+use crate::settings::{Settings, StartLocation};
 use crate::theme;
 
 #[expect(
@@ -45,17 +45,17 @@ pub(super) fn draw(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> Vec<AnyElem
         card(
             Icon::WindowStart,
             t!("settings.start"),
-            None,
+            s.restores_tabs_on_startup()
+                .then(|| t!("settings.start_without_session_desc")),
             choice(
                 "start",
                 &[
                     (StartLocation::HomePage, t!("home.title")),
                     (StartLocation::Home, t!("settings.start_home")),
                     (StartLocation::LastFolder, t!("settings.start_last")),
-                    (StartLocation::LastSession, t!("settings.start_session")),
                 ],
-                s.start_location,
-                |st, v| st.start_location = v,
+                s.startup_without_session(),
+                Settings::set_startup_without_session,
                 ui,
             ),
         ),
@@ -93,6 +93,16 @@ pub(super) fn draw(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> Vec<AnyElem
                 st.single_window = !st.single_window;
             }),
         ),
+        card(
+            Icon::TabOpen,
+            t!("settings.restore_tabs_on_startup"),
+            Some(t!("settings.restore_tabs_on_startup_desc")),
+            switch(
+                "restore-tabs-on-startup",
+                s.restores_tabs_on_startup(),
+                Settings::toggle_restore_tabs_on_startup,
+            ),
+        ),
     ];
     // Portable mode writes nothing outside its folder: what would is off (#345).
     let portable = crate::paths::is_portable();
@@ -110,11 +120,15 @@ pub(super) fn draw(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> Vec<AnyElem
             .collect();
     }
     // The installer made its own Start menu shortcut; Arke's would only duplicate it.
+    let mut startup_order = vec![8, 3, 4, 5, 6, 7, 0, 1, 2];
     if crate::update::installed_by_setup() {
         startup.remove(0);
         search::forget(&t!("settings.start_menu"));
+        startup_order.retain(|&ix| ix != 0);
+        for ix in &mut startup_order {
+            *ix -= 1;
+        }
     }
-    let mut startup_order = vec![3, 4, 5, 6, 7, 0, 1, 2];
     if portable {
         startup_order.insert(0, startup.len());
         startup.push(

@@ -126,6 +126,7 @@ mod lenient {
         tint,
         material,
         start_location,
+        start_location_without_session,
         sort_by,
         folders,
         default_view,
@@ -913,6 +914,13 @@ pub(crate) struct Settings {
     pub(crate) show_hidden: bool,
     #[serde(deserialize_with = "lenient::start_location")]
     pub(crate) start_location: StartLocation,
+    /// The ordinary startup location to use when session restore is switched back off.
+    #[serde(
+        default,
+        deserialize_with = "lenient::start_location_without_session",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub(crate) start_location_without_session: Option<StartLocation>,
     /// Show file extensions. When off the list shows only the stem; rename still edits the full name.
     pub(crate) show_extensions: bool,
     /// Thumbnails for images in grid view; type icons when off.
@@ -1164,6 +1172,7 @@ impl Default for Settings {
             sidebar_split: 0.,
             show_hidden: false,
             start_location: StartLocation::default(),
+            start_location_without_session: None,
             show_extensions: true,
             show_thumbnails: true,
             network_thumbnails: false,
@@ -1250,6 +1259,52 @@ impl Default for Settings {
 const NET_PLACES_MAX: usize = 6;
 
 impl Settings {
+    pub(crate) const fn restores_tabs_on_startup(&self) -> bool {
+        matches!(self.start_location, StartLocation::LastSession)
+    }
+
+    pub(crate) const fn startup_without_session(&self) -> StartLocation {
+        match self.start_location {
+            StartLocation::LastSession => match self.start_location_without_session {
+                Some(StartLocation::HomePage) => StartLocation::HomePage,
+                Some(StartLocation::LastFolder) => StartLocation::LastFolder,
+                _ => StartLocation::Home,
+            },
+            location => location,
+        }
+    }
+
+    pub(crate) const fn set_start_location(&mut self, location: StartLocation) {
+        if matches!(location, StartLocation::LastSession) {
+            if !self.restores_tabs_on_startup() {
+                self.start_location_without_session = Some(self.start_location);
+            }
+        } else {
+            self.start_location_without_session = None;
+        }
+        self.start_location = location;
+    }
+
+    pub(crate) const fn toggle_restore_tabs_on_startup(&mut self) {
+        let location = if self.restores_tabs_on_startup() {
+            self.startup_without_session()
+        } else {
+            StartLocation::LastSession
+        };
+        self.set_start_location(location);
+    }
+
+    pub(crate) const fn set_startup_without_session(&mut self, location: StartLocation) {
+        if matches!(location, StartLocation::LastSession) {
+            return;
+        }
+        if self.restores_tabs_on_startup() {
+            self.start_location_without_session = Some(location);
+        } else {
+            self.set_start_location(location);
+        }
+    }
+
     /// Default sort from settings.
     pub(crate) fn default_sort(&self) -> SortSpec {
         SortSpec::by(
@@ -2202,6 +2257,49 @@ mod tests {
     #[derive(Deserialize)]
     struct Look010 {
         material: Material010,
+    }
+
+    #[test]
+    fn startup_restore_toggle_survives_settings_round_trip() {
+        assert!(!Settings::default().restores_tabs_on_startup());
+        for location in [
+            StartLocation::Home,
+            StartLocation::HomePage,
+            StartLocation::LastFolder,
+        ] {
+            let mut settings = Settings::default();
+            settings.set_start_location(location);
+            settings.toggle_restore_tabs_on_startup();
+            assert_eq!(settings.start_location, StartLocation::LastSession);
+            assert_eq!(settings.startup_without_session(), location);
+
+            let json = serde_json::to_vec(&settings).unwrap();
+            let mut reopened: Settings = serde_json::from_slice(&json).unwrap();
+            assert!(reopened.restores_tabs_on_startup());
+            reopened.toggle_restore_tabs_on_startup();
+            assert_eq!(reopened.start_location, location);
+            assert_eq!(reopened.start_location_without_session, None);
+        }
+    }
+
+    #[test]
+    fn legacy_last_tabs_is_already_on_and_fallback_is_independent() {
+        let mut legacy: Settings =
+            serde_json::from_str(r#"{"start_location":"last_session"}"#).unwrap();
+        assert!(legacy.restores_tabs_on_startup());
+        assert_eq!(legacy.startup_without_session(), StartLocation::Home);
+
+        legacy.set_startup_without_session(StartLocation::LastFolder);
+        assert!(legacy.restores_tabs_on_startup());
+        legacy.toggle_restore_tabs_on_startup();
+        assert_eq!(legacy.start_location, StartLocation::LastFolder);
+
+        let mut malformed: Settings = serde_json::from_str(
+            r#"{"start_location":"last_session","start_location_without_session":"last_session"}"#,
+        )
+        .unwrap();
+        malformed.toggle_restore_tabs_on_startup();
+        assert_eq!(malformed.start_location, StartLocation::Home);
     }
 
     /// Global search network locations: user-added plus, when auto is on, network drives and recent shares,

@@ -291,6 +291,38 @@ fn an_outdated_search_service_offers_an_update(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("search-service").is_some(), "Remove stays");
 }
 
+/// The visible startup switch uses the existing LastSession mode and restores the other choice.
+#[gpui::test]
+fn startup_switch_preserves_the_previous_location(cx: &mut TestAppContext) {
+    use crate::settings::{SettingsStore, StartLocation};
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\o", vec![file("a.txt", 1)]);
+    let (_ws, cx) = setup_workspace(cx, fs, r"C:\o");
+    cx.simulate_resize(gpui::size(gpui::px(1200.), gpui::px(1400.)));
+    cx.update(|_, cx| {
+        SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(|st| st.set_start_location(StartLocation::LastFolder), cx);
+        });
+    });
+    cx.dispatch_action(crate::workspace::OpenSettings);
+    cx.run_until_parked();
+    settings_category(cx, &t!("settings.startup"));
+    cx.run_until_parked();
+
+    let click_switch = |cx: &mut VisualTestContext| {
+        let bounds = cx
+            .debug_bounds("restore-tabs-on-startup")
+            .expect("Startup shows a restore-tabs switch");
+        cx.simulate_click(bounds.center(), gpui::Modifiers::none());
+        cx.run_until_parked();
+    };
+    assert_eq!(settings(cx).start_location, StartLocation::LastFolder);
+    click_switch(cx);
+    assert_eq!(settings(cx).start_location, StartLocation::LastSession);
+    click_switch(cx);
+    assert_eq!(settings(cx).start_location, StartLocation::LastFolder);
+}
+
 /// Settings › Startup: while "Open folders in Arke" is on and programs running as administrator
 /// still open File Explorer, the setting's row says so with "Fix", which asks for approval again
 /// (#451, #629). Not while the setting is off, not once they reach Arke, and "Fix" can't be

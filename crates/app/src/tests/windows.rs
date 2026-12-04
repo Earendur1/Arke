@@ -548,8 +548,7 @@ fn every_open_window_is_saved_and_closing_one_drops_only_it(cx: &mut TestAppCont
     assert_eq!(session.tabs.len(), 2, "what older versions read too");
 }
 
-/// "New windows open to: Last tabs" brings back every window of the last session, each with its
-/// tabs, the one used last in front.
+/// The startup toggle brings back every window of the last session with its tabs and selection.
 #[gpui::test]
 fn last_tabs_restores_every_window(cx: &mut TestAppContext) {
     let fs = fake_fs();
@@ -570,12 +569,13 @@ fn last_tabs_restores_every_window(cx: &mut TestAppContext) {
         other: serde_json::Map::new(),
     };
     settings(cx, |s| {
-        s.start_location = StartLocation::LastSession;
+        s.toggle_restore_tabs_on_startup();
         s.session_windows = vec![
             saved_window(&[r"C:\a", r"C:\b"], None),
             saved_window(&[r"C:\c"], Some(place)),
             saved_window(&[r"C:\d"], None),
         ];
+        s.session_windows[0].session.active = 1;
     });
     let services = services(&fs);
     let opened = cx
@@ -597,6 +597,7 @@ fn last_tabs_restores_every_window(cx: &mut TestAppContext) {
     // Saved again in the same order, the front window first.
     assert_eq!(saved_firsts(cx), [p(r"C:\a"), p(r"C:\c"), p(r"C:\d")]);
     let saved = saved_windows(cx);
+    assert_eq!(saved[0].session.active, 1, "the selected tab comes back");
     assert_eq!(
         saved[1].place.as_ref().map(|p| (p.x, p.width)),
         Some((40., 900.))

@@ -96,8 +96,9 @@ Arke was featured in [Ruan Yifeng's tech weekly #420](https://www.ruanyifeng.com
   Quick Access in File Explorer show up too.
 - One window by default (since 0.7): folders from other apps, Win+E and starting Arke again add a
   tab to the window you used last. Turn off "Single window" in settings for a window each.
-- With "New windows open to: Last tabs", the windows open when you quit Arke (or Windows shuts
-  down) come back with their tabs. A window you close while others stay open isn't kept.
+- With "Restore tabs on startup" turned on in Settings → Startup, the windows open when you quit
+  Arke (or Windows shuts down) come back with their tabs. A window you close while others stay
+  open isn't kept. Turning it off returns to the chosen startup location.
 - Spring-loaded folders, a shelf for collecting files from different folders, and a Home page
   with your favorites, recent files, drives and network locations, each with its own right-click
   menu (drives get eject, Format, Disk Cleanup and Properties).

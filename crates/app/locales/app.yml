@@ -3692,6 +3692,30 @@ settings.language_pt_br:
   de: "Português (Brasil)"
   es: "Português (Brasil)"
   pt-BR: "Português (Brasil)"
+settings.restore_tabs_on_startup:
+  en: "Restore tabs on startup"
+  zh-TW: "啟動時還原分頁"
+  zh-CN: "启动时恢复标签页"
+  de: Registerkarten beim Start wiederherstellen
+  es: Restaurar pestañas al iniciar
+  pt-BR: Restaurar guias ao iniciar
+  ja: 起動時にタブを復元する
+settings.restore_tabs_on_startup_desc:
+  en: "Reopen the windows and tabs from your last session"
+  zh-TW: "重新開啟上次工作階段的視窗和分頁"
+  zh-CN: "重新打开上次会话的窗口和标签页"
+  de: Fenster und Registerkarten der letzten Sitzung erneut öffnen
+  es: Volver a abrir las ventanas y pestañas de la última sesión
+  pt-BR: Reabrir as janelas e guias da última sessão
+  ja: 前回のウィンドウとタブを開き直します
+settings.start_without_session_desc:
+  en: "Used when session restore is off"
+  zh-TW: "關閉工作階段還原時使用"
+  zh-CN: "关闭会话恢复时使用"
+  de: Wird verwendet, wenn die Sitzungswiederherstellung ausgeschaltet ist
+  es: Se usa cuando la restauración de sesión está desactivada
+  pt-BR: Usado quando a restauração de sessão está desativada
+  ja: セッションの復元がオフのときに使います
 settings.start_session:
   en: "Last tabs"
   zh-TW: "上次的分頁"
