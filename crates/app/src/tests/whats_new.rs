@@ -185,13 +185,14 @@ fn settings_about_shows_it_and_turns_it_off(cx: &mut TestAppContext) {
     assert_eq!(shown_page(cx), Some(t!("whats_new.title").into_owned()));
     let versions = page_versions(cx).unwrap();
     let names: Vec<&str> = versions.iter().map(|(v, _)| v.as_str()).collect();
-    // Every released version, newest first: what the changelog has, down to the first release
-    // (not a fixed list, so a release doesn't break this test).
-    let released: Vec<String> = crate::whats_new::releases("en")
+    // Actual RC builds show their pending notes ahead of the full published changelog.
+    // This is not a simulated build, so the adjustment for pretend versions must not hide them.
+    let expected: Vec<String> = crate::whats_new::this_build("en")
         .into_iter()
+        .chain(crate::whats_new::releases("en"))
         .map(|r| r.version)
         .collect();
-    assert_eq!(names, released);
+    assert_eq!(names, expected);
     assert_eq!(names.last(), Some(&"0.1.0"));
     assert!(names.len() >= 4, "{names:?}");
     assert!(

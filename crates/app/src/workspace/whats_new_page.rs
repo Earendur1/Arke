@@ -85,14 +85,14 @@ impl WhatsNewPage {
                 sections.extend(released(whats_new::since(&all, None, &version)));
             }
             Mode::Updated { seen } => {
-                sections.extend(whats_new::this_build(lang).map(|release| Section {
+                sections.extend(pending_notes(lang, cx).map(|release| Section {
                     release,
                     testing: true,
                 }));
                 sections.extend(released(whats_new::since(&all, seen.as_deref(), &version)));
             }
             Mode::Browse => {
-                sections.extend(whats_new::this_build(lang).map(|release| Section {
+                sections.extend(pending_notes(lang, cx).map(|release| Section {
                     release,
                     testing: true,
                 }));
@@ -573,7 +573,17 @@ fn build(cx: &App) -> (String, Option<build_info::Channel>) {
     (build_info::VERSION.to_string(), build_info::built_channel())
 }
 
-/// Tests run as a dev build; this makes What's new behave as in a release of `.0`.
+/// Pending notes belong to the actual binary, not to a simulated release in a test.
+fn pending_notes(lang: &str, cx: &App) -> Option<Release> {
+    #[cfg(test)]
+    if cx.try_global::<PretendBuild>().is_some() {
+        return None;
+    }
+    let _ = cx;
+    whats_new::this_build(lang)
+}
+
+/// Tests can simulate a release version and channel independently of their build.
 #[cfg(test)]
 struct PretendBuild(String, Option<build_info::Channel>);
 
