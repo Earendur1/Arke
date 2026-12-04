@@ -36,7 +36,34 @@ pub(crate) fn verify(
     asset: &str,
     version: &str,
 ) -> Result<(), SigError> {
-    verify_with(&KEYS, data, signature, asset, version)
+    verify_for_repo(
+        crate::build_info::RELEASES_REPO,
+        option_env!("ARKE_UPDATE_PUBLIC_KEY"),
+        data,
+        signature,
+        asset,
+        version,
+    )
+}
+
+/// Official builds use the official trust anchor. A fork never accepts an upstream download
+/// unless it was signed with that fork's own configured key.
+fn verify_for_repo(
+    repo: &str,
+    fork_key: Option<&str>,
+    data: &[u8],
+    signature: &str,
+    asset: &str,
+    version: &str,
+) -> Result<(), SigError> {
+    if repo.is_empty() || repo.eq_ignore_ascii_case("Koimsurai/Arke") {
+        return verify_with(&KEYS, data, signature, asset, version);
+    }
+    let key = fork_key
+        .map(str::trim)
+        .filter(|key| !KEYS.contains(key))
+        .ok_or(SigError::Invalid)?;
+    verify_with(&[key], data, signature, asset, version)
 }
 
 fn verify_with(
@@ -167,6 +194,35 @@ pub(crate) mod tests {
         assert_eq!(
             verify_with(&[&public], b"rc", &rc, "arke-0.9.0.exe", "0.9.0"),
             Err(SigError::Mismatch)
+        );
+    }
+
+    #[test]
+    fn a_fork_accepts_only_its_configured_signer() {
+        let fork = TestKey::new();
+        let other = TestKey::new();
+        let data = b"fork release";
+        let asset = "arke-0.12.0.exe";
+        let version = "0.12.0";
+        let repo = "Earendur1/Arke";
+        let signature = fork.sign(data, asset, version);
+        let key = fork.public();
+        assert_eq!(
+            verify_for_repo(repo, Some(&key), data, &signature, asset, version),
+            Ok(())
+        );
+        assert_eq!(
+            verify_for_repo(repo, None, data, &signature, asset, version),
+            Err(SigError::Invalid)
+        );
+        let wrong_signature = other.sign(data, asset, version);
+        assert_eq!(
+            verify_for_repo(repo, Some(&key), data, &wrong_signature, asset, version),
+            Err(SigError::Invalid)
+        );
+        assert_eq!(
+            verify_for_repo(repo, Some(KEYS[0]), data, &signature, asset, version),
+            Err(SigError::Invalid)
         );
     }
 

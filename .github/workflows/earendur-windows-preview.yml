@@ -1,0 +1,61 @@
+# Fork-only Windows preview. Does not publish a release or use a signing secret.
+name: Earendur edition Windows preview
+
+on:
+  push:
+    branches: [earendur-edition]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: earendur-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    if: github.repository == 'Earendur1/Arke' && github.ref == 'refs/heads/earendur-edition'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
+      ARKE_RELEASES_REPO: Earendur1/Arke
+      ARKE_CHANNEL: rc
+      ARKE_VERSION: 0.12.0-rc.1
+      ARKE_COMMIT: ${{ github.sha }}
+      ARKE_UPDATE_PUBLIC_KEY: ${{ vars.ARKE_UPDATE_PUBLIC_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the settings and session restore
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          cargo test --locked -p arke-app --lib startup_restore_toggle_survives_settings_round_trip
+          cargo test --locked -p arke-app --lib legacy_last_tabs_is_already_on_and_fallback_is_independent
+          cargo test --locked -p arke-app --lib startup_switch_preserves_the_previous_location
+          cargo test --locked -p arke-app --lib last_tabs_restores_every_window
+          cargo test --locked -p arke-app --lib a_fork_accepts_only_its_configured_signer
+      - name: Build the portable x64 preview
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          cargo build --locked --profile release-fast --target x86_64-pc-windows-msvc -p arke-app --bin arke
+          New-Item -ItemType Directory -Path preview | Out-Null
+          Copy-Item target/x86_64-pc-windows-msvc/release-fast/arke.exe preview/
+          Copy-Item LICENSE,THIRD_PARTY_LICENSES.md,THIRD_PARTY_NOTICES.md preview/
+          New-Item -ItemType File -Path preview/portable.txt | Out-Null
+          $hash = (Get-FileHash preview/arke.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  arke.exe" | Set-Content -Encoding ascii preview/SHA256SUMS
+          $env:ARKE_COMMIT | Set-Content -Encoding ascii preview/COMMIT
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: arke-earendur-edition-windows-x64
+          path: preview/
+          if-no-files-found: error
+          retention-days: 7

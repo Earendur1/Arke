@@ -588,14 +588,14 @@ fn sign(file: &Path, asset: &str, version: &str, key: &minisign::SecretKey) -> R
     )
     .map_err(|e| anyhow!("signing {}: {e}", file.display()))?;
     // A key that isn't the one built into Arke would publish a release no Arke can update to.
-    let keys = arke_keys()?;
+    let keys = release_keys()?;
     let checks = keys.iter().any(|key| {
         std::fs::File::open(file)
             .is_ok_and(|data| minisign::verify(key, &signature, data, true, false, false).is_ok())
     });
     ensure!(
         checks,
-        "the signing key doesn't match the update keys in {UPDATE_KEYS_FILE}"
+        "the signing key doesn't match the update key for this release repository"
     );
     let path = root().join("dist").join(format!("{asset}.minisig"));
     std::fs::write(&path, signature.to_string())
@@ -615,7 +615,7 @@ fn check_key(key: &minisign::SecretKey) -> Result<()> {
         None,
     )
     .map_err(|e| anyhow!("signing: {e}"))?;
-    let checks = arke_keys()?.iter().any(|public| {
+    let checks = release_keys()?.iter().any(|public| {
         minisign::verify(
             public,
             &signature,
@@ -628,7 +628,7 @@ fn check_key(key: &minisign::SecretKey) -> Result<()> {
     });
     ensure!(
         checks,
-        "the signing key doesn't match the update keys in {UPDATE_KEYS_FILE}"
+        "the signing key doesn't match the update key for this release repository"
     );
     Ok(())
 }
@@ -638,6 +638,26 @@ fn cmd_sign_check() -> Result<()> {
     check_key(&signing_key()?)?;
     println!("MINISIGN_SECRET_KEY matches the update key built into Arke");
     Ok(())
+}
+
+/// Use the same trust anchor the app uses for this repository.
+fn release_keys() -> Result<Vec<minisign::PublicKey>> {
+    let repo = releases_repo();
+    let upstream = arke_keys()?;
+    if repo.is_empty() || repo.eq_ignore_ascii_case("Koimsurai/Arke") {
+        return Ok(upstream);
+    }
+    let configured = std::env::var("ARKE_UPDATE_PUBLIC_KEY")
+        .context("set ARKE_UPDATE_PUBLIC_KEY to the fork's minisign public key")?;
+    let key = minisign::PublicKey::from_base64(configured.trim())
+        .map_err(|err| anyhow!("invalid ARKE_UPDATE_PUBLIC_KEY: {err}"))?;
+    ensure!(
+        !upstream
+            .iter()
+            .any(|official| official.to_base64() == key.to_base64()),
+        "a fork must not reuse the upstream update key"
+    );
+    Ok(vec![key])
 }
 
 /// Where Arke's update public keys are (`KEYS`).
